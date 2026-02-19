@@ -1,0 +1,171 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<style>
+  .results-toolbar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+
+  .sev-critical { background: #7f1d1d; color: #fff; }   /* dark red */
+  .sev-high     { background: #dc2626; color: #fff; }   /* light red */
+  .sev-medium   { background: #16a34a; color: #fff; }   /* green */
+  .sev-low      { background: #38bdf8; color: #002; }   /* sky blue */
+  .sev-info     { background: #64748b; color: #fff; }
+  .sev-unknown  { background: #374151; color: #fff; }
+
+  .finding-card {
+    background: #020617;
+    border: 1px solid #1f2933;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .finding-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .finding-title {
+    font-size: 18px;
+    font-weight: bold;
+  }
+
+  .finding-meta {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #9ca3af;
+  }
+
+  .finding-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .code-box {
+    background: #000;
+    border: 1px solid #1f2933;
+    border-radius: 8px;
+    padding: 10px;
+    overflow-x: auto;
+    font-family: monospace;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .summary-card {
+    background: #020617;
+    border: 1px solid #1f2933;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+</style>
+
+<h2>🧪 Scan Results: {{ scan_id }}</h2>
+
+<p class="muted">Target: {{ target }} | Total Findings: <b>{{ total }}</b></p>
+
+<!-- Summary -->
+<div class="summary-grid">
+  <div class="summary-card"><span class="badge sev-critical">Critical</span><br><b>{{ severity_count.critical }}</b></div>
+  <div class="summary-card"><span class="badge sev-high">High</span><br><b>{{ severity_count.high }}</b></div>
+  <div class="summary-card"><span class="badge sev-medium">Medium</span><br><b>{{ severity_count.medium }}</b></div>
+  <div class="summary-card"><span class="badge sev-low">Low</span><br><b>{{ severity_count.low }}</b></div>
+  <div class="summary-card"><span class="badge sev-info">Info</span><br><b>{{ severity_count.info }}</b></div>
+</div>
+
+<!-- Toolbar -->
+<div class="results-toolbar">
+  <b>Sort:</b>
+  <a class="btn-secondary" href="?sort=severity">🔥 Severity</a>
+  <a class="btn-secondary" href="?sort=newest">🕒 Newest</a>
+  <a class="btn-secondary" href="?sort=host">🌐 Host</a>
+</div>
+
+{% if findings %}
+  {% for f in findings %}
+    <div class="finding-card">
+
+      <div class="finding-header">
+        <div class="finding-title">{{ f.name }}</div>
+
+        {% set sev = (f.severity or "unknown")|lower %}
+        <span class="badge sev-{{ sev if sev in ["critical","high","medium","low","info"] else "unknown" }}">
+          {{ f.severity or "unknown" }}
+        </span>
+      </div>
+
+      <div class="finding-meta">
+        <div><b>Host:</b> {{ f.host }} {% if f.ip %} ({{ f.ip }}){% endif %}</div>
+        {% if f.port %}<div><b>Port:</b> {{ f.port }} | <b>Scheme:</b> {{ f.scheme }}</div>{% endif %}
+        {% if f.matched_at %}<div><b>Matched At:</b> {{ f.matched_at }}</div>{% endif %}
+        {% if f.template_id %}<div><b>Template ID:</b> {{ f.template_id }}</div>{% endif %}
+        {% if f.template_path %}<div><b>Template Path:</b> {{ f.template_path }}</div>{% endif %}
+      </div>
+
+      {% if f.description %}
+        <p style="margin-top:10px;"><b>Description:</b> {{ f.description }}</p>
+      {% endif %}
+
+      {% if f.tags %}
+        <p><b>Tags:</b> {{ f.tags }}</p>
+      {% endif %}
+
+      {% if f.reference %}
+        <p><b>References:</b> {{ f.reference }}</p>
+      {% endif %}
+
+      {% if f.curl %}
+        <div style="margin-top:10px;">
+          <b>Curl Command (click to copy):</b>
+          <div class="code-box" onclick="navigator.clipboard.writeText(`{{ f.curl }}`)">
+            {{ f.curl }}
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="finding-actions">
+        {% if f.template_path %}
+          <a class="btn-secondary" href="/templates/view?path={{ f.template_path }}">📄 View Template</a>
+        {% endif %}
+
+        <form method="post" action="/target/{{ target }}/scan/rescan" style="display:inline;">
+          <input type="hidden" name="template_path" value="{{ f.template_path }}">
+          <input type="hidden" name="host" value="{{ f.host }}">
+          <button type="submit" class="btn-secondary">🔁 Retest</button>
+        </form>
+      </div>
+
+    </div>
+  {% endfor %}
+{% else %}
+  <p class="muted">No findings in this scan 🎉</p>
+{% endif %}
+
+<p><a href="/target/{{target}}">⬅ Back to Target</a></p>
+
+{% endblock %}

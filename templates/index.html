@@ -1,0 +1,226 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>📊 Dashboard</h2>
+
+<div class="grid">
+
+
+    <div class="card">
+  <h2>⚡ Daily Subscanner</h2>
+  <form method="post" action="/daily/subscan">
+    <label>Domains (one per line)</label>
+    <textarea name="domains" rows="6" placeholder="example.com&#10;test.com&#10;foo.org"></textarea>
+    <br><br>
+    <button type="submit">🚀 Run Daily Subscan</button>
+  </form>
+  <p class="muted">This runs subfinder + takeover in daily/ folder (not targets)</p>
+</div>
+
+
+
+<div class="card">
+  <h2>🌍 Global Subdomain Scan</h2>
+
+  <form method="post" action="/scan/global-subs">
+    <div style="margin-bottom:8px;">
+      <label>
+        <input type="radio" name="mode" value="starred" checked>
+        Scan ⭐ Starred targets
+      </label>
+    </div>
+
+    <div style="margin-bottom:8px;">
+      <label>
+        <input type="radio" name="mode" value="selected">
+        Scan selected targets:
+      </label>
+    </div>
+
+    <div style="max-height:150px; overflow-y:auto; border:1px solid #334155; border-radius:6px; padding:8px; margin-bottom:10px;">
+      {% for t in targets %}
+        <div>
+          <label>
+            <input type="checkbox" name="targets" value="{{ t.target }}">
+            {{ t.target }}
+            {% if t.target in dashboard.starred_targets %}
+              <span style="color:gold;">⭐</span>
+            {% endif %}
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+
+    <button type="submit" class="btn-secondary">🧪 Start Global Subdomain Scan</button>
+  </form>
+
+  <p class="muted" style="margin-top:6px;">
+    This will run recon for the chosen targets. New subdomains will appear in 🔔 Notifications after results are merged.
+  </p>
+</div>
+
+
+
+{% if notifications and notifications|length > 0 %}
+<div class="card">
+  <h3>🔔 New Subdomains Found</h3>
+
+  <div style="max-height: 300px; overflow-y: auto; padding-right: 6px;">
+    {% for target, info in notifications.items() %}
+      <div style="margin-bottom: 12px; padding: 10px; border: 1px solid #334155; border-radius: 8px;">
+        <b>{{ target }}</b> — {{ info.count }} new subdomains
+        <div class="muted">Batch: {{ info.batch }}</div>
+
+        <div style="margin-top: 8px;">
+          <a class="btn-secondary" href="{{ url_for('view_target', target=target) }}">
+            Open Target
+          </a>
+
+          <form method="post" action="{{ url_for('mark_notification_done', target=target) }}" style="display:inline;">
+            <button type="submit" class="btn-secondary">✅ Mark Done</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+
+
+
+  <div class="card">
+    <h3>Templates</h3>
+    <div class="big">{{ dashboard.system.new_templates }}</div>
+    <div class="muted">New templates in last update</div>
+    <div class="muted">
+      Last update: {{ dashboard.system.last_update or "Never" }}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Scans</h3>
+    <div>Active: <b>{{ dashboard.active_scans }}</b></div>
+    <div>Completed: <b>{{ dashboard.completed_scans }}</b></div>
+  </div>
+
+  <div class="card">
+    <h3>Targets</h3>
+    <div>Total: <b>{{ dashboard.targets_total }}</b></div>
+    <div>Priority: <b>{{ dashboard.starred_targets|length }}</b></div>
+  </div>
+
+</div>
+
+<hr>
+
+<div class="grid">
+
+  <div class="card">
+    <h3>⭐ Priority Targets</h3>
+    <ul>
+      {% for t in dashboard.starred_targets %}
+        <li><a href="/target/{{t}}">{{ t }}</a></li>
+      {% else %}
+        <li class="muted">No priority targets</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>🎯 Scanned With Latest Templates</h3>
+    <ul>
+      {% for t in dashboard.scanned_with_latest %}
+        <li>{{ t }}</li>
+      {% else %}
+        <li class="muted">None yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>⏳ Remaining Targets</h3>
+    <ul>
+      {% for t in dashboard.remaining_targets %}
+        <li>{{ t }}</li>
+      {% else %}
+        <li class="muted">All done 🎉</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+</div>
+
+<div class="card">
+  <h3>🚨 Latest Scan Outputs</h3>
+  <ul>
+    {% for r in dashboard.latest_results %}
+      <li>
+        <a href="/target/{{r.target}}/scan/{{r.scan_id}}">
+          {{ r.target }} — {{ r.scan_id }}
+        </a>
+        <span class="muted">({{ r.updated_at }})</span>
+      </li>
+    {% else %}
+      <li class="muted">No results yet</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<hr>
+
+<div class="card">
+  <h2>System</h2>
+
+  <form method="post" action="/system/update">
+    <button type="submit" class="btn-secondary">🔄 Update Nuclei & Templates</button>
+    <span class="muted" style="margin-left:10px;">
+      Updates engine and pulls latest templates
+    </span>
+  </form>
+  <a href="/system/info">
+          System info
+        </a>
+</div>
+
+
+
+
+<div class="card">
+  <h2>Create Target</h2>
+  <form method="post" action="/create_target">
+    <label>Target name</label>
+    <input name="target" placeholder="example.com" required>
+
+    <br><br>
+
+    <label>Domains (one per line)</label>
+    <textarea name="domains" rows="5" placeholder="example.com&#10;api.example.com"></textarea>
+
+    <br><br>
+
+    <button type="submit">Create & Open Target</button>
+  </form>
+</div>
+
+<h2>📁 Existing Targets</h2>
+
+<div class="grid">
+  {% for t in targets %}
+  <div class="card">
+    <h3>
+      <a href="/target/{{t.target}}">{{ t.target }}</a>
+      {% if t.target in dashboard.starred_targets %}
+        <span style="color:gold; font-size:0.9em;">⭐ Priority</span>
+      {% endif %}
+    </h3>
+    <div class="muted">
+      Domains: {{t.domains}} <br>
+      Subdomains: {{t.subdomains}} <br>
+      Scans: {{t.scans}}
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+{% endblock %}

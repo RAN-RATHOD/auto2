@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>🧪 Takeover Scans — {{ target }}</h2>
+
+{% if scans %}
+  <ul>
+    {% for s in scans %}
+      <li>
+        <b>{{ s.scan_id }}</b> — {{ s.status }}
+        [<a href="/target/{{ target }}/takeover/{{ s.scan_id }}">View</a>]
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p>No takeover scans yet.</p>
+{% endif %}
+
+<p><a href="/target/{{ target }}">⬅ Back to Target</a></p>
+
+{% endblock %}

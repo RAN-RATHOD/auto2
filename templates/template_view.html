@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>📄 Template Viewer</h2>
+
+<p><b>Path:</b> {{ template_path }}</p>
+
+<button onclick="copyTemplate()">📋 Copy to Clipboard</button>
+
+<pre id="templateBox" style="margin-top:12px; max-height:70vh; overflow:auto; background:#020617; padding:12px; border-radius:8px;">
+{{ content }}
+</pre>
+
+<script>
+function copyTemplate() {
+  const text = document.getElementById("templateBox").innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    alert("Template copied!");
+  });
+}
+</script>
+
+<p><a href="javascript:history.back()">⬅ Back</a></p>
+
+{% endblock %}

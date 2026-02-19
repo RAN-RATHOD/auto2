@@ -1,0 +1,86 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>🧪 Results for {{ scan_id }}</h2>
+<p class="muted">Findings: {{ total }}</p>
+
+<style>
+  .sev-critical { color:#fff; background:#7f1d1d; }
+  .sev-high { color:#fff; background:#dc2626; }
+  .sev-medium { color:#fff; background:#16a34a; }
+  .sev-low { color:#000; background:#38bdf8; }
+  .sev-info { color:#000; background:#a5b4fc; }
+  .sev-unknown { color:#fff; background:#6b7280; }
+
+  .badge { padding:4px 10px; border-radius:999px; font-weight:600; font-size:12px; }
+
+  .finding { border:1px solid #1f2933; border-radius:10px; padding:12px; margin-bottom:12px; background:#020617; }
+  .meta { font-size:13px; color:#9ca3af; }
+
+  .retest-fixed { color:#22c55e; font-weight:600; }
+  .retest-vuln { color:#ef4444; font-weight:600; }
+
+  .cmd-box {
+    margin-top:8px;
+    background:#020617;
+    border:1px solid #1f2933;
+    border-radius:8px;
+    padding:8px;
+    font-family: monospace;
+    font-size: 13px;
+    color: #e5e7eb;
+    overflow-x: auto;
+  }
+</style>
+
+{% for f in findings %}
+  <div class="finding">
+    <div style="display:flex; justify-content:space-between;">
+      <h3>{{ f.name }}</h3>
+      <span class="badge sev-{{ f.severity }}">{{ f.severity|upper }}</span>
+    </div>
+
+    <div class="meta">
+      Host: {{ f.host }} <br>
+      Template: {{ f.template_id }} <br>
+      Path: {{ f.template_path }}
+    </div>
+
+    {# ✅ Auto-constructed nuclei command #}
+    <div class="meta" style="margin-top:6px;">Run manually:</div>
+    <div class="cmd-box">
+      nuclei -u {{ f.host }} -t {{ f.template_path }}
+    </div>
+
+    {% if f.retest %}
+      {% if f.retest.status == "fixed" %}
+        <div class="retest-fixed">✅ Fixed at {{ f.retest.time }} (no findings)</div>
+      {% elif f.retest.status == "still_vulnerable" %}
+        <div class="retest-vuln">⚠️ Still Vulnerable at {{ f.retest.time }} (reproduced)</div>
+      {% else %}
+        <div class="meta">Retest status: {{ f.retest.status }} at {{ f.retest.time }}</div>
+      {% endif %}
+    {% else %}
+      <div class="meta">Not retested yet</div>
+    {% endif %}
+
+    <div style="margin-top:8px;">
+      <a class="btn-secondary" href="/templates/view?path={{ f.template_path }}">📄 View Template</a>
+
+      <form method="post" action="/target/{{ target }}/scan/{{ scan_id }}/retest" style="display:inline;">
+        <input type="hidden" name="template_path" value="{{ f.template_path }}">
+        <input type="hidden" name="host" value="{{ f.host }}">
+        <button type="submit" class="btn-secondary">🔁 Retest</button>
+      </form>
+    </div>
+
+    <details style="margin-top:8px;">
+      <summary class="muted">Show raw JSON</summary>
+      <pre>{{ f.raw | tojson(indent=2) }}</pre>
+    </details>
+  </div>
+{% endfor %}
+
+<p><a href="/target/{{ target }}">⬅ Back</a></p>
+
+{% endblock %}

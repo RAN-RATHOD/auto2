@@ -1,0 +1,92 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>🧪 Takeover Scans — {{ target }}</h2>
+
+<div class="grid">
+
+  <!-- Scan list -->
+  <div class="card">
+    <h3>Scans</h3>
+    <ul>
+      {% for s in scans %}
+        <li>
+          <a href="/target/{{ target }}/takeover?scan={{ s }}">
+            📁 {{ s }}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <!-- File list -->
+  <div class="card">
+    <h3>Files {% if selected_scan %}in {{ selected_scan }}{% endif %}</h3>
+    {% if files %}
+      <ul>
+        {% for f in files %}
+          <li>
+            <a href="/target/{{ target }}/takeover?scan={{ selected_scan }}&file={{ f }}">
+              📄 {{ f }}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Select a scan to view files.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- File viewer -->
+<div class="card" style="margin-top:16px;">
+  <h3>Viewer {% if selected_file %}— {{ selected_file }}{% endif %}</h3>
+  {% if file_content %}
+    <pre style="max-height:500px; overflow:auto;">{{ file_content }}</pre>
+  {% else %}
+    <p class="muted">Select a file to view its contents.</p>
+  {% endif %}
+</div>
+
+<h3>Takeover Scan: {{ scan_id }}</h3>
+
+<h4>CNAME</h4>
+<div class="scrollbox">
+  {% for x in cname %}
+    <div>{{ x }}</div>
+  {% else %}
+    <div class="muted">No entries</div>
+  {% endfor %}
+</div>
+
+<h4>Unavailable</h4>
+<div class="scrollbox">
+  {% for x in unavail %}
+    <div>{{ x }}</div>
+  {% else %}
+    <div class="muted">No entries</div>
+  {% endfor %}
+</div>
+
+<h4>Dangled</h4>
+<div class="scrollbox">
+  {% for x in dangled %}
+    <div>{{ x }}</div>
+  {% else %}
+    <div class="muted">No entries</div>
+  {% endfor %}
+</div>
+
+
+<style>
+pre {
+  background:#020617;
+  border:1px solid #1f2933;
+  padding:12px;
+  border-radius:8px;
+}
+.muted { color:#94a3b8; }
+</style>
+
+{% endblock %}

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Takeover Results</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 20px;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    h2, h3 {
+      margin-bottom: 8px;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #e5e7eb;
+      min-width: 240px;
+    }
+
+    .filter-btn {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #e5e7eb;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+    }
+
+    .section {
+      margin-top: 20px;
+    }
+
+    .count {
+      color: #94a3b8;
+      font-size: 0.9em;
+      margin-left: 6px;
+    }
+
+    .results-box {
+      max-height: 300px;
+      overflow-y: auto;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    ul {
+      list-style: none;
+      padding-left: 0;
+      margin: 0;
+    }
+
+    li {
+      font-family: monospace;
+      padding: 4px 6px;
+      border-bottom: 1px solid #1e293b;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    li.hidden {
+      display: none;
+    }
+
+    .empty {
+      color: #64748b;
+      font-style: italic;
+      padding: 6px;
+    }
+
+    a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+
+    .back {
+      margin-top: 20px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Takeover Results for {{ target }}</h2>
+  <p>Scan ID: <code>{{ scan_id }}</code></p>
+
+  <div class="topbar">
+    <input type="text" id="searchBox" placeholder="🔍 Search results..." oninput="applyFilter()">
+
+    <button class="filter-btn active" onclick="setType('all')">All</button>
+    <button class="filter-btn" onclick="setType('cname')">CNAME</button>
+    <button class="filter-btn" onclick="setType('unavail')">Unavailable</button>
+    <button class="filter-btn" onclick="setType('dangled')">Dangled</button>
+  </div>
+
+  <!-- CNAME -->
+  <div class="section" data-type="cname">
+    <h3>CNAME <span class="count">({{ cname|length }})</span></h3>
+    <div class="results-box">
+      {% if cname and cname|length > 0 %}
+      <ul>
+        {% for line in cname %}
+          <li class="result-item" data-type="cname">{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+        <div class="empty">No CNAME results.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Unavailable -->
+  <div class="section" data-type="unavail">
+    <h3>Unavailable <span class="count">({{ unavail|length }})</span></h3>
+    <div class="results-box">
+      {% if unavail and unavail|length > 0 %}
+      <ul>
+        {% for line in unavail %}
+          <li class="result-item" data-type="unavail">{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+        <div class="empty">No unavailable results.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Dangled -->
+  <div class="section" data-type="dangled">
+    <h3>Dangled <span class="count">({{ dangled|length }})</span></h3>
+    <div class="results-box">
+      {% if dangled and dangled|length > 0 %}
+      <ul>
+        {% for line in dangled %}
+          <li class="result-item" data-type="dangled">{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+        <div class="empty">No dangled results.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <a class="back" href="{{ url_for('view_target', target=target) }}">← Back to target</a>
+
+  <script>
+    let currentType = "all";
+
+    function setType(type) {
+      currentType = type;
+
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.classList.remove("active");
+      });
+
+      event.target.classList.add("active");
+      applyFilter();
+    }
+
+    function applyFilter() {
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const items = document.querySelectorAll(".result-item");
+
+      items.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        const type = item.getAttribute("data-type");
+
+        const matchesText = text.includes(q);
+        const matchesType = (currentType === "all" || currentType === type);
+
+        if (matchesText && matchesType) {
+          item.classList.remove("hidden");
+        } else {
+          item.classList.add("hidden");
+        }
+      });
+
+      // Hide entire sections if filter is not matching
+      document.querySelectorAll(".section").forEach(sec => {
+        const secType = sec.getAttribute("data-type");
+        if (currentType === "all" || currentType === secType) {
+          sec.style.display = "block";
+        } else {
+          sec.style.display = "none";
+        }
+      });
+    }
+  </script>
+
+</body>
+</html>

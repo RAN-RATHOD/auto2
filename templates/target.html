@@ -1,0 +1,491 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<h2>
+  🎯 Target: {{ target }}
+  {% if is_starred %}
+    <span style="color:gold;">⭐ Starred</span>
+  {% endif %}
+</h2>
+
+<div style="margin-bottom:16px; display:flex; gap:10px; flex-wrap:wrap;">
+
+  <form method="post" action="/target/{{target}}/recon" style="display:inline;">
+    <button type="submit">🔍 Run Recon</button>
+  </form>
+
+  <!-- ⭐ Star / Unstar -->
+  <form method="post" action="/target/{{target}}/star" style="display:inline;">
+    {% if is_starred %}
+      <button type="submit" class="btn-secondary">⭐ Unstar</button>
+    {% else %}
+      <button type="submit" class="btn-secondary">☆ Star</button>
+    {% endif %}
+  </form>
+
+  <form method="post"
+        action="/target/{{target}}/delete"
+        style="display:inline;"
+        onsubmit="return confirm('Delete target {{target}} and ALL data?');">
+    <button style="background:#7f1d1d; color:white;">🗑️ Delete Target</button>
+  </form>
+
+</div>
+
+
+<div class="grid">
+
+<!-- Scan -->
+<div class="card">
+  <h3>Start Scan</h3>
+  <form method="post" action="/target/{{target}}/scan" onsubmit="prepareHosts(event)">
+
+    <!-- Scan Mode -->
+    <label><b>Scan Mode</b></label>
+    <select name="mode" id="scanMode" onchange="toggleHostInputs(this.value)">
+      <option value="all">All (use target)</option>
+      <option value="single">Single Host</option>
+      <option value="multi">Multiple Hosts</option>
+      <option value="custom">Custom List</option>
+    </select>
+
+    <br><br>
+
+    <!-- Single Host -->
+    <div id="singleBox" style="display:none;">
+      <label><b>Single Host</b></label>
+      <input name="single_host" placeholder="https://a.example.com">
+      <br><br>
+    </div>
+
+    <!-- Multi / Custom Hosts -->
+    <div id="multiBox" style="display:none;">
+      <label><b>Hosts (one per line)</b></label>
+      <textarea id="hostsTextarea" rows="5" placeholder="https://a.example.com&#10;https://b.example.com"></textarea>
+      <div class="muted">Used for multi or custom mode</div>
+      <br>
+    </div>
+
+    <!-- Templates -->
+    <label><b>Templates (file or folder)</b></label>
+<input id="templateInput" name="templates" placeholder="Click a template or folder below" readonly>
+
+<div style="margin-top:8px; max-height:300px; overflow:auto; border:1px solid #1f2933; border-radius:8px; padding:8px; background:#020617;">
+  {% macro render_tree(nodes) %}
+    <ul style="list-style:none; padding-left:16px;">
+      {% for n in nodes %}
+        {% if n.type == "dir" %}
+          <li>
+            📁 
+            <span style="cursor:pointer; font-weight:600;" onclick="toggleDir(this)">
+              {{ n.name }}
+            </span>
+
+            <button type="button"
+                    class="btn-secondary"
+                    style="margin-left:6px; padding:2px 8px; font-size:12px;"
+                    onclick="selectTemplate('{{ templates_root }}/{{ n.path }}')">
+              Use folder
+            </button>
+
+            <div style="display:none; margin-left:12px;">
+              {{ render_tree(n.children) }}
+            </div>
+          </li>
+        {% else %}
+          <li>
+            📄 
+            <span style="cursor:pointer; color:#38bdf8;"
+                  onclick="selectTemplate('{{ templates_root }}/{{ n.path }}')">
+              {{ n.name }}
+            </span>
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% endmacro %}
+
+  {{ render_tree(template_tree) }}
+</div>
+
+
+    <br><br>
+
+    <!-- Severity -->
+    <label><b>Severity</b></label>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <label><input type="checkbox" name="severity" value="low"> Low</label>
+      <label><input type="checkbox" name="severity" value="medium"> Medium</label>
+      <label><input type="checkbox" name="severity" value="high"> High</label>
+      <label><input type="checkbox" name="severity" value="critical"> Critical</label>
+    </div>
+
+    <br>
+
+    <!-- Tags -->
+    <label>Tags</label>
+    <input name="tags" placeholder="cve,wordpress,misconfig">
+
+    <br><br>
+
+    <!-- Exclude Tags -->
+    <label>Exclude Tags</label>
+    <input name="exclude_tags" placeholder="dos,fuzz">
+
+    <br><br>
+
+    <!-- Performance -->
+    <details>
+      <summary style="cursor:pointer;">⚙️ Performance & Advanced</summary>
+      <br>
+
+      <label>Rate Limit</label>
+      <input name="rate_limit" placeholder="e.g. 150">
+
+      <br><br>
+
+      <label>Concurrency</label>
+      <input name="concurrency" placeholder="e.g. 50">
+
+      <br><br>
+
+      <label>Timeout</label>
+      <input name="timeout" placeholder="e.g. 10">
+
+      <br><br>
+
+      <label>Retries</label>
+      <input name="retries" placeholder="e.g. 1">
+
+      <br><br>
+
+      <label>Extra Nuclei Args</label>
+      <input name="extra" placeholder="-headless -stats">
+    </details>
+
+    <br>
+
+    <!-- New Templates -->
+    <label style="display:flex; align-items:center; gap:8px;">
+      <input type="checkbox" name="new_templates" checked>
+      Use only new templates
+    </label>
+
+    <br>
+
+    <button type="submit">🚀 Start Scan</button>
+  </form>
+</div>
+
+
+  <!-- Domains -->
+  <div class="card">
+    <h3>Domains</h3>
+
+    <form method="post" action="/target/{{target}}/domains/add" style="margin-bottom:10px;">
+      <input name="domain" placeholder="example.com" required>
+      <button type="submit">➕ Add</button>
+    </form>
+
+    {% if domains %}
+      <ul>
+        {% for d in domains %}
+          <li>
+            {{ d.value }}
+            <form method="post"
+                  action="/target/{{target}}/domains/{{ d.index }}/delete"
+                  style="display:inline;"
+                  onsubmit="return confirm('Remove domain {{ d.value }}?');">
+              <button style="background:#7f1d1d; color:white;">🗑️</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No domains added yet.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- Subdomains -->
+<div class="card">
+  <h3>Primary Subdomains (subs.txt)</h3>
+  <p>Total: {{ subdomains|length }}</p>
+
+  <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+    <button class="btn-secondary" onclick="openSubs()">👁️ View List</button>
+  </div>
+
+  <hr style="border-color:#1f2933; margin:12px 0;">
+
+  <!-- 🔍 Filter & Remove -->
+  <h4>🧹 Filter & Remove</h4>
+  <form method="post" action="/target/{{target}}/subs/filter">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+      <select name="rule_type">
+        <option value="startswith">Starts with</option>
+        <option value="endswith">Ends with</option>
+        <option value="contains">Contains</option>
+        <option value="tld">TLD (.dev, .test, etc)</option>
+        <option value="list">Exact list</option>
+      </select>
+
+      <input name="rule_value"
+             placeholder="Value or list (one per line)"
+             style="flex:1; min-width:220px;">
+
+      <button type="submit" class="btn-secondary">🧹 Apply Filter</button>
+    </div>
+
+    <div class="muted">
+      Examples: <code>dev.</code>, <code>.internal</code>, <code>test</code>, or paste multiple lines.
+    </div>
+  </form>
+
+  <hr style="border-color:#1f2933; margin:12px 0;">
+
+  <!-- ➕ Add Manually -->
+  <h4>➕ Add Subdomains</h4>
+  <form method="post" action="/target/{{target}}/subs/add">
+    <textarea name="items"
+              rows="4"
+              placeholder="one.sub.example.com&#10;two.sub.example.com"
+              style="width:100%; margin-bottom:8px;"></textarea>
+
+    <button type="submit" class="btn-secondary">➕ Add to subs.txt</button>
+  </form>
+
+</div>
+
+
+
+<!-- Temp Subs Files -->
+<div class="card">
+  <h3>New Subdomain Batches (subs_*.txt)</h3>
+
+  {% if subs_variants %}
+    <ul>
+      {% for f in subs_variants %}
+        <li>
+  <b>{{ f.name }}</b> —
+  {{ f.count }} new —
+  <span class="muted">{{ f.age }}</span>
+
+  <!-- Merge -->
+  <form method="post"
+        action="/target/{{target}}/recon/merge/{{ f.name }}"
+        style="display:inline;">
+    <button class="btn-secondary">➕ Merge</button>
+  </form>
+
+  <!-- Delete batch -->
+  <form method="post"
+        action="/target/{{target}}/subs_batch/{{ f.name }}/delete"
+        style="display:inline;"
+        onsubmit="return confirm('Delete batch file {{ f.name }}? This cannot be undone.');">
+    <button class="btn-secondary" style="background:#7f1d1d; color:white;">
+      🗑️ Delete
+    </button>
+  </form>
+</li>
+
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No new subdomain batches yet.</p>
+  {% endif %} 
+</div>
+
+<!-- Takeover Selector -->
+<div class="card">
+  <h3>Takeover Scan</h3>
+
+  <form method="post" action="/target/{{ target }}/takeover/start">
+
+    <label><b>Select source file</b></label>
+    <select name="source_file" required>
+
+      <!-- Primary -->
+      <option value="subs.txt">subs.txt (Primary)</option>
+
+      <!-- Batches -->
+      {% for f in subs_variants %}
+        <option value="{{ f.name }}">{{ f.name }}</option>
+      {% endfor %}
+
+    </select>
+
+    <br><br>
+
+    <button type="submit" class="btn-secondary">🧪 Start Takeover Scan</button>
+  </form>
+
+  <p class="muted" style="margin-top:8px;">
+    This will create a new takeover scan and store results separately.
+  </p>
+  <hr>
+
+<h4>Previous Takeover Scans</h4>
+
+{% if takeover_scans and takeover_scans|length > 0 %}
+  <ul>
+    {% for scan_id in takeover_scans %}
+      <li style="margin-bottom: 8px;">
+        <code>{{ scan_id }}</code>
+
+        <a class="btn-secondary"
+           href="{{ url_for('view_takeover_results', target=target, scan_id=scan_id) }}">
+          📄 View Results
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="muted">No takeover scans yet.</p>
+{% endif %}
+
+
+</div>
+
+
+
+<!-- Scans -->
+<div class="card">
+  <h3>Scans</h3>
+  {% if scans %}
+    <ul>
+      {% for s in scans %}
+        <li>
+  {{ s.scan_id }} — <span class="muted">{{ s.status }}</span>
+
+  {% if s.has_results %}
+    [<a href="/target/{{target}}/scan/{{s.scan_id}}/view">View</a>]
+  {% endif %}
+
+  <form method="post"
+        action="/target/{{target}}/scan/{{s.scan_id}}/delete"
+        style="display:inline;"
+        onsubmit="return confirm('Delete scan {{ s.scan_id }}?');">
+    <button class="btn-secondary" style="margin-left:6px; background:#7f1d1d; color:white;">
+      🗑️ Delete
+    </button>
+  </form>
+</li>
+
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No scans yet.</p>
+  {% endif %}
+</div>
+
+<!-- Subdomains Modal -->
+<div id="subsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1000;">
+  <div style="background:#111827; border:1px solid #1f2933; border-radius:12px; max-width:600px; margin:60px auto; padding:16px; max-height:70vh; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>Subdomains ({{ subdomains|length }})</h3>
+      <button class="btn-secondary" onclick="closeSubs()">Close</button>
+    </div>
+    <div class="scrollbox">
+      {% for s in subdomains %}
+        <div>{{ s.value }}</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<p><a href="/">⬅ Back</a></p>
+
+<style>
+.scrollbox {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid #1f2933;
+  border-radius: 8px;
+  padding: 8px;
+  background: #020617;
+  margin-bottom: 12px;
+}
+</style>
+
+<script>
+function openSubs() {
+  document.getElementById("subsModal").style.display = "block";
+}
+function closeSubs() {
+  document.getElementById("subsModal").style.display = "none";
+}
+
+function switchTakeoverView() {
+  const sel = document.getElementById("takeoverSelector").value;
+
+  document.getElementById("takeover-main").style.display = "none";
+
+  const all = document.querySelectorAll('[id^="takeover-domain-"]');
+  all.forEach(el => el.style.display = "none");
+
+  if (sel === "main") {
+    document.getElementById("takeover-main").style.display = "block";
+  } else {
+    const el = document.getElementById("takeover-" + sel);
+    if (el) el.style.display = "block";
+  }
+}
+
+</script>
+<script>
+function toggleHostInputs(mode) {
+  document.getElementById("singleBox").style.display = "none";
+  document.getElementById("multiBox").style.display = "none";
+
+  if (mode === "single") {
+    document.getElementById("singleBox").style.display = "block";
+  } else if (mode === "multi" || mode === "custom") {
+    document.getElementById("multiBox").style.display = "block";
+  }
+}
+
+// Prepare hosts before submit so Flask gets correct fields
+function prepareHosts(e) {
+  const mode = document.getElementById("scanMode").value;
+  const form = e.target;
+
+  // Remove old generated inputs
+  document.querySelectorAll(".generated-host").forEach(el => el.remove());
+
+  if (mode === "multi") {
+    const raw = document.getElementById("hostsTextarea").value || "";
+    const hosts = raw.split("\n").map(h => h.trim()).filter(Boolean);
+
+    hosts.forEach(h => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "multi_hosts";
+      input.value = h;
+      input.className = "generated-host";
+      form.appendChild(input);
+    });
+  }
+
+  if (mode === "custom") {
+    // Backend already reads custom_hosts as textarea
+    const ta = document.getElementById("hostsTextarea");
+    ta.name = "custom_hosts";
+  }
+}
+</script>
+<script>
+function toggleDir(el) {
+  const next = el.parentElement.querySelector("div");
+  if (!next) return;
+  next.style.display = next.style.display === "none" ? "block" : "none";
+}
+
+function selectTemplate(path) {
+  document.getElementById("templateInput").value = path;
+}
+</script>
+
+
+{% endblock %}
